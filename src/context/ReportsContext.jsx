@@ -1,10 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 
 const ReportsContext = createContext(null)
-const STORAGE_KEY = 'zenme.reports.v2'
+const STORAGE_KEY = 'zenme.reports.v4'
 
-const IMG = (id) =>
-  `https://images.unsplash.com/${id}?w=900&h=675&fit=crop&auto=format&q=70`
+const LINEA_AMARILLA = '/mock/linea-amarilla.jpg'
+const CHEVY_BLANCO   = '/mock/chevy-blanco.jpg'
+const DOBLE_FILA     = '/mock/doble-fila.png'
+const CARRIL_BRT     = '/mock/carril-brt.jpg'
+const TIGUAN         = '/mock/tiguan.jpg'
 
 const seed = [
   {
@@ -14,8 +17,8 @@ const seed = [
     location: 'Av. Vallarta 1234, colonia Centro',
     createdAt: '2026-08-11T09:24:00',
     status: 'validado',
-    plateImage: IMG('photo-1494976388531-d1058494cdd8'),
-    evidenceImage: IMG('photo-1449965408869-eaa3f722e40d'),
+    plateImage: LINEA_AMARILLA,
+    evidenceImage: LINEA_AMARILLA,
     simulated: true,
     notes: 'Vehiculo llevaba mas de una hora estacionado.',
     aiAnalysis: {
@@ -36,8 +39,8 @@ const seed = [
     location: 'Calle Independencia 210, colonia Centro',
     createdAt: '2026-08-12T17:10:00',
     status: 'revision',
-    plateImage: IMG('photo-1533473359331-0135ef1b58bf'),
-    evidenceImage: IMG('photo-1470107355970-2ace60f6c9e5'),
+    plateImage: CHEVY_BLANCO,
+    evidenceImage: CHEVY_BLANCO,
     simulated: true,
     notes: '',
     aiAnalysis: {
@@ -58,8 +61,8 @@ const seed = [
     location: 'Av. Chapultepec 415, colonia Americana',
     createdAt: '2026-08-12T08:41:00',
     status: 'revision',
-    plateImage: IMG('photo-1503376780353-7e6692767b70'),
-    evidenceImage: IMG('photo-1493238792000-8113da705763'),
+    plateImage: DOBLE_FILA,
+    evidenceImage: DOBLE_FILA,
     simulated: true,
     notes: 'Bloqueaba salida del estacionamiento.',
     aiAnalysis: {
@@ -80,8 +83,8 @@ const seed = [
     location: 'Av. Mexico 2200, colonia Ladron de Guevara',
     createdAt: '2026-08-11T19:55:00',
     status: 'revision',
-    plateImage: IMG('photo-1552519507-da3b142c6e3d'),
-    evidenceImage: IMG('photo-1467269204594-9661b134dd2b'),
+    plateImage: CARRIL_BRT,
+    evidenceImage: CARRIL_BRT,
     simulated: true,
     notes: '',
     aiAnalysis: {
@@ -102,8 +105,8 @@ const seed = [
     location: 'Plaza Galerias, estacionamiento nivel 1',
     createdAt: '2026-08-11T12:03:00',
     status: 'revision',
-    plateImage: IMG('photo-1553440569-bcc63803a83d'),
-    evidenceImage: IMG('photo-1519752594763-2633d5eaba9d'),
+    plateImage: LINEA_AMARILLA,
+    evidenceImage: LINEA_AMARILLA,
     simulated: true,
     notes: 'No portaba tarjeton de identificacion.',
     aiAnalysis: {
@@ -124,8 +127,8 @@ const seed = [
     location: 'Calle Morelos 88, colonia Americana',
     createdAt: '2026-08-08T18:02:00',
     status: 'rechazado',
-    plateImage: IMG('photo-1552519507-da3b142c6e3d'),
-    evidenceImage: IMG('photo-1470107355970-2ace60f6c9e5'),
+    plateImage: TIGUAN,
+    evidenceImage: TIGUAN,
     simulated: true,
     notes: '',
     reviewNote: 'Evidencia insuficiente: la placa no es legible.',

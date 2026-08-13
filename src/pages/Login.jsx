@@ -38,12 +38,22 @@ export default function Login() {
 
   return (
     <div className="px-5 pt-2 pb-8">
-      <Label>Acceso</Label>
-      <h1 className="mt-2 text-[32px] leading-[0.95] font-bold uppercase tracking-tight">
-        Ingresar
+      <Label>Bienvenido a</Label>
+      <h1 className="mt-1 text-[40px] leading-[0.9] font-bold uppercase tracking-tight">
+        Zenme
       </h1>
+      <p className="mt-3 text-[13px] text-mute leading-relaxed max-w-[34ch]">
+        Plataforma ciudadana para reportar infracciones viales con evidencia verificada.
+      </p>
 
-      <form onSubmit={submit} className="mt-8 space-y-5">
+      <AsciiRule className="mt-6" />
+
+      <div className="mt-6 flex items-baseline justify-between">
+        <Label>Acceso</Label>
+        <span className="text-[10px] uppercase tracking-widest text-mute">Ingresar</span>
+      </div>
+
+      <form onSubmit={submit} className="mt-5 space-y-5">
         <TextField
           label="Correo"
           name="email"
