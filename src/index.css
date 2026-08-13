@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --color-paper:      #FAFAF7;
+  --color-paper-alt:  #F1EFE8;
+  --color-ink:        #0A0A0A;
+  --color-ink-2:      #1A1A1A;
+  --color-mute:       #6B6B66;
+  --color-mute-2:     #A3A19A;
+
+  --color-signal:     #B8A4FF;
+  --color-signal-2:   #9E86F5;
+  --color-danger:     #C0392B;
+  --color-ok:         #1E7A47;
+
+  --radius-none: 0;
+  --radius-xs:   2px;
+
+  --shadow-hard: 3px 3px 0 var(--color-ink);
+  --shadow-hard-sm: 2px 2px 0 var(--color-ink);
+}
+
+@layer base {
+  html, body, #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background: var(--color-paper);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "ss01" on, "cv11" on;
+  }
+  input, button, textarea, select {
+    font: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--color-signal);
+    color: var(--color-ink);
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+  .ascii-rule {
+    background-image: repeating-linear-gradient(
+      to right,
+      var(--color-ink) 0 6px,
+      transparent 6px 12px
+    );
+    background-size: 12px 2px;
+    background-repeat: repeat-x;
+    background-position: 0 50%;
+  }
+}
