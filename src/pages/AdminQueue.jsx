@@ -1,15 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Label, AsciiRule, StatusPill } from '../components/ui.jsx'
+import { Label, AsciiRule, StatusPill, PriorityPill } from '../components/ui.jsx'
 import { useReports } from '../context/ReportsContext.jsx'
 import { IconMapPin, IconChevronRight, IconSparkle, IconAlert } from '../components/Icons.jsx'
-
-const RISK = { alta: 'Alta', media: 'Media', baja: 'Baja' }
 
 const SORTS = [
   { key: 'nuevos', label: 'Nuevos' },
   { key: 'antiguos', label: 'Antiguos' },
-  { key: 'riesgo', label: 'Riesgo' },
+  { key: 'prioridad', label: 'Prioridad' },
 ]
 
 const FILTERS = [
@@ -18,26 +16,36 @@ const FILTERS = [
   { key: 'info_requerida', label: 'Info requerida' },
 ]
 
+const CAT_FILTERS = [
+  { key: 'todas', label: 'Todas' },
+  { key: 'transito', label: 'Transito' },
+  { key: 'civica', label: 'Civica' },
+]
+
 export default function AdminQueue() {
   const { reports } = useReports()
   const [sort, setSort] = useState('nuevos')
   const [filter, setFilter] = useState('todos')
+  const [catFilter, setCatFilter] = useState('todas')
 
   const pool = useMemo(
     () => reports.filter((r) => r.status === 'revision' || r.status === 'info_requerida'),
     [reports],
   )
-  const filtered = useMemo(
-    () => (filter === 'todos' ? pool : pool.filter((r) => r.status === filter)),
-    [pool, filter],
-  )
+  const filtered = useMemo(() => {
+    let arr = pool
+    if (filter !== 'todos') arr = arr.filter((r) => r.status === filter)
+    if (catFilter !== 'todas') arr = arr.filter((r) => r.categoria === catFilter)
+    return arr
+  }, [pool, filter, catFilter])
+
   const sorted = useMemo(() => {
     const arr = [...filtered]
     if (sort === 'nuevos') arr.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     if (sort === 'antiguos') arr.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
-    if (sort === 'riesgo') {
-      const w = { alta: 3, media: 2, baja: 1 }
-      arr.sort((a, b) => (w[b.aiAnalysis?.risk] || 0) - (w[a.aiAnalysis?.risk] || 0))
+    if (sort === 'prioridad') {
+      const w = { critica: 4, alta: 3, media: 2, baja: 1 }
+      arr.sort((a, b) => (w[b.prioridad] || 0) - (w[a.prioridad] || 0))
     }
     return arr
   }, [filtered, sort])
@@ -69,6 +77,24 @@ export default function AdminQueue() {
                 'h-9 px-3 text-[10px] uppercase tracking-widest font-semibold ' +
                 (i > 0 ? 'border-l-2 border-ink ' : '') +
                 (filter === f.key ? 'bg-ink text-paper' : 'bg-paper hover:bg-paper-alt')
+              }
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-2 -mx-5 px-5 overflow-x-auto no-scrollbar">
+        <div className="flex min-w-max border-2 border-ink">
+          {CAT_FILTERS.map((f, i) => (
+            <button
+              key={f.key}
+              onClick={() => setCatFilter(f.key)}
+              className={
+                'h-9 px-3 text-[10px] uppercase tracking-widest font-semibold ' +
+                (i > 0 ? 'border-l-2 border-ink ' : '') +
+                (catFilter === f.key ? 'bg-ink text-paper' : 'bg-paper hover:bg-paper-alt')
               }
             >
               {f.label}
@@ -125,17 +151,11 @@ function Metric({ value, label, highlight }) {
 
 function QueueItem({ report }) {
   const ai = report.aiAnalysis || {}
-  const risk = RISK[ai.risk] || 'Baja'
-  const riskCls =
-    ai.risk === 'alta'
-      ? 'bg-danger text-paper border-danger'
-      : ai.risk === 'media'
-        ? 'bg-signal text-ink border-ink'
-        : 'bg-paper text-ink border-ink'
   const flagMismatch = ai.matchesUserPlate === false
   const waitingHours = Math.round(
     (Date.now() - new Date(report.createdAt).getTime()) / 36e5,
   )
+  const iaScore = ai.plateConfidence || ai.classificationConfidence || 0
 
   return (
     <Link
@@ -170,12 +190,10 @@ function QueueItem({ report }) {
             </span>
           </div>
           <div className="mt-1.5 flex items-center gap-2 text-[10px] uppercase tracking-widest text-mute flex-wrap">
-            <span className={`border-2 px-1.5 py-0.5 font-semibold ${riskCls}`}>
-              Riesgo {risk}
-            </span>
+            <PriorityPill priority={report.prioridad || 'media'} />
             <span className="inline-flex items-center gap-1">
               <span className="w-3 h-3"><IconSparkle /></span>
-              IA {Math.round((ai.plateConfidence || 0) * 100)}%
+              IA {Math.round(iaScore * 100)}%
             </span>
             <span className="font-mono">{waitingHours}h en cola</span>
             {flagMismatch && (

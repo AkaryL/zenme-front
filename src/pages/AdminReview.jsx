@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Button, Label, AsciiRule, StatusPill } from '../components/ui.jsx'
+import {
+  Button,
+  Label,
+  AsciiRule,
+  StatusPill,
+  PriorityPill,
+} from '../components/ui.jsx'
 import { useReports } from '../context/ReportsContext.jsx'
 import {
   IconMapPin,
@@ -12,19 +18,33 @@ import {
 import { infraccionByLabel, montoMxn } from '../lib/infracciones.js'
 import { ESTADOS_MX } from '../lib/estados.js'
 
-const RISK_LABEL = { alta: 'Alta', media: 'Media', baja: 'Baja' }
+const AUDIT_LABEL = {
+  reporte_creado: 'Reporte creado',
+  ia_procesada: 'IA procesada',
+  antifraude: 'Anti-fraude',
+  reincidencia_detectada: 'Reincidencia',
+  duplicado_detectado: 'Duplicado detectado',
+  estado_cambiado: 'Cambio de estado',
+  nota_agregada: 'Nota agregada',
+  respuesta_ciudadano: 'Respuesta ciudadano',
+}
 
 export default function AdminReview() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { getReport, updateStatus, getPlateHistory } = useReports()
+  const { getReport, updateStatus, getPlateHistory, findRelated } = useReports()
   const report = getReport(id)
   const [mode, setMode] = useState(null)
   const [reviewNote, setReviewNote] = useState('')
+  const [auditOpen, setAuditOpen] = useState(false)
 
   const history = useMemo(
     () => (report ? getPlateHistory(report.plate, report.id) : []),
     [report, getPlateHistory],
+  )
+  const related = useMemo(
+    () => (report ? findRelated(report) : []),
+    [report, findRelated],
   )
 
   if (!report) {
@@ -44,13 +64,16 @@ export default function AdminReview() {
   const ai = report.aiAnalysis || {}
   const sancion = report.sancion || infraccionByLabel(report.type)
   const sancionMxn = sancion?.mxn || (sancion?.umas ? montoMxn(sancion.umas) : null)
-  const stateLabel =
-    ESTADOS_MX.find((e) => e.id === report.plateState)?.label || report.plateState
+  const stateLabel = report.plateState
+    ? ESTADOS_MX.find((e) => e.id === report.plateState)?.label || report.plateState
+    : null
   const pending = report.status === 'revision' || report.status === 'info_requerida'
   const reincidente = history.length > 0
   const validadosPrev = history.filter((r) => r.status === 'validado').length
   const reportDate = new Date(report.createdAt)
   const occurredDate = report.occurredAt ? new Date(report.occurredAt) : null
+  const auth = ai.authenticity || {}
+  const isCivica = report.categoria === 'civica'
 
   const confirm = (status) => {
     updateStatus(report.id, status, reviewNote)
@@ -61,7 +84,10 @@ export default function AdminReview() {
     <div className="px-5 pt-2 pb-8">
       <div className="flex items-center justify-between">
         <Label>Revision</Label>
-        <StatusPill status={report.status} />
+        <div className="flex items-center gap-2">
+          <PriorityPill priority={report.prioridad || 'media'} />
+          <StatusPill status={report.status} />
+        </div>
       </div>
       <p className="mt-2 font-mono text-[18px] font-semibold tracking-wider">{report.id}</p>
       <h1 className="mt-3 text-[22px] font-bold uppercase tracking-tight leading-tight">
@@ -87,6 +113,34 @@ export default function AdminReview() {
         </div>
       )}
 
+      {related.length > 0 && (
+        <div className="mt-3 border-2 border-ink bg-paper-alt p-3">
+          <div className="flex items-start gap-2">
+            <span className="w-4 h-4 mt-0.5"><IconAlert /></span>
+            <div className="flex-1">
+              <p className="text-[12px] font-semibold uppercase tracking-widest">
+                Expediente relacionado
+              </p>
+              <p className="text-[12px] mt-0.5 leading-relaxed">
+                Se detectaron {related.length} reporte(s) similar(es) por proximidad o placa.
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {related.map((d) => (
+                  <li key={d.id}>
+                    <Link
+                      to={`/admin/reporte/${d.id}`}
+                      className="text-[10px] font-mono uppercase tracking-widest border-2 border-ink bg-paper px-1.5 py-0.5 hover:bg-signal"
+                    >
+                      {d.id}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
       <AsciiRule className="mt-5" />
 
       <div className="mt-5">
@@ -97,11 +151,13 @@ export default function AdminReview() {
             caption="Contexto"
             simulated={report.simulated}
           />
-          <BigEvidence
-            src={report.plateImage}
-            caption="Placas"
-            simulated={report.simulated}
-          />
+          {report.plateImage && (
+            <BigEvidence
+              src={report.plateImage}
+              caption="Placas"
+              simulated={report.simulated}
+            />
+          )}
           {(report.extraImages || []).map((src, i) => (
             <BigEvidence
               key={i}
@@ -123,19 +179,23 @@ export default function AdminReview() {
           </div>
         </div>
         <div className="divide-y-2 divide-ink">
-          <KV k="Placa" v={`${report.plate} · ${stateLabel}`} mono />
-          <KV
-            k="Vehiculo"
-            v={
-              [
-                cap(report.vehicle?.type || ''),
-                report.vehicle?.color,
-                report.vehicle?.brand,
-              ]
-                .filter(Boolean)
-                .join(' · ') || '-'
-            }
-          />
+          {!isCivica && (
+            <>
+              <KV k="Placa" v={`${report.plate} · ${stateLabel}`} mono />
+              <KV
+                k="Vehiculo"
+                v={
+                  [
+                    cap(report.vehicle?.type || ''),
+                    report.vehicle?.color,
+                    report.vehicle?.brand,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || '-'
+                }
+              />
+            </>
+          )}
           {occurredDate && (
             <KV
               k="Fecha del hecho"
@@ -160,6 +220,12 @@ export default function AdminReview() {
             })}
             mono
           />
+          {report.location?.municipio && (
+            <KV
+              k="Zona"
+              v={`${report.location.municipio} · ${report.location.colonia}`}
+            />
+          )}
           {report.location?.lat && (
             <KV
               k="GPS"
@@ -177,9 +243,7 @@ export default function AdminReview() {
             <span className="text-[11px] uppercase tracking-[0.16em] font-semibold">
               Sancion propuesta
             </span>
-            <span className="text-[10px] uppercase tracking-widest font-mono">
-              Auto
-            </span>
+            <span className="text-[10px] uppercase tracking-widest font-mono">Auto</span>
           </div>
           <div className="divide-y-2 divide-ink">
             <KV k="Fundamento" v={sancion.articulo} mono />
@@ -192,10 +256,59 @@ export default function AdminReview() {
                 </span>
               }
             />
-            <KV k="Gravedad" v={cap(sancion.gravedad || 'baja')} />
+            <KV
+              k="Prioridad"
+              v=""
+              trailing={<PriorityPill priority={sancion.prioridad || 'media'} />}
+            />
           </div>
         </div>
       )}
+
+      <div className="mt-6 border-2 border-ink">
+        <div className="p-3 border-b-2 border-ink flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="w-4 h-4"><IconShield /></span>
+            <span className="text-[11px] uppercase tracking-[0.16em] font-semibold">
+              Autenticidad de imagen
+            </span>
+          </div>
+          <span className="text-[10px] uppercase tracking-widest font-mono">Beta</span>
+        </div>
+        <div className="p-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] uppercase tracking-widest text-mute">
+              Score de autenticidad
+            </span>
+            <span className="font-mono text-[13px] font-semibold">
+              {Math.round((auth.score || 0) * 100)}%
+            </span>
+          </div>
+          <div className="mt-2 h-2 border-2 border-ink bg-paper">
+            <div
+              className={
+                'h-full ' +
+                ((auth.score || 0) >= 0.85
+                  ? 'bg-ok'
+                  : (auth.score || 0) >= 0.6
+                    ? 'bg-signal'
+                    : 'bg-danger')
+              }
+              style={{ width: `${Math.round((auth.score || 0) * 100)}%` }}
+            />
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+            <AuthFlag ok={!auth.isAiGenerated} label="No generada por IA" />
+            <AuthFlag ok={!auth.isEdited} label="Sin edicion detectada" />
+            <AuthFlag ok={!auth.exifTampered} label="EXIF integro" />
+            <AuthFlag
+              ok={(auth.flags || []).length === 0}
+              label="Sin banderas"
+              extra={(auth.flags || []).join(', ')}
+            />
+          </div>
+        </div>
+      </div>
 
       <div className="mt-6 border-2 border-ink">
         <div className="p-3 border-b-2 border-ink flex items-center justify-between">
@@ -208,35 +321,58 @@ export default function AdminReview() {
           <span className="text-[10px] uppercase tracking-widest font-mono">Beta</span>
         </div>
         <div className="divide-y-2 divide-ink">
-          <AiRow
-            k="Placa detectada"
-            v={ai.detectedPlate || 'No legible'}
-            mono
-            score={ai.plateConfidence}
-            warn={ai.matchesUserPlate === false}
-          />
-          <AiRow
-            k="Reportada"
-            v={report.plate}
-            mono
-            trailing={
-              ai.matchesUserPlate === false ? (
-                <span className="text-[10px] uppercase tracking-widest text-danger font-semibold">
-                  No coincide
-                </span>
-              ) : ai.matchesUserPlate === true ? (
-                <span className="text-[10px] uppercase tracking-widest text-ok font-semibold inline-flex items-center gap-0.5">
-                  <span className="w-3 h-3"><IconCheck /></span> Coincide
-                </span>
-              ) : null
-            }
-          />
+          {!isCivica && (
+            <>
+              <AiRow
+                k="Placa detectada"
+                v={ai.detectedPlate || 'No legible'}
+                mono
+                score={ai.plateConfidence}
+                warn={ai.matchesUserPlate === false}
+              />
+              <AiRow
+                k="Reportada"
+                v={report.plate}
+                mono
+                trailing={
+                  ai.matchesUserPlate === false ? (
+                    <span className="text-[10px] uppercase tracking-widest text-danger font-semibold">
+                      No coincide
+                    </span>
+                  ) : ai.matchesUserPlate === true ? (
+                    <span className="text-[10px] uppercase tracking-widest text-ok font-semibold inline-flex items-center gap-0.5">
+                      <span className="w-3 h-3"><IconCheck /></span> Coincide
+                    </span>
+                  ) : null
+                }
+              />
+            </>
+          )}
           <AiRow
             k="Clasificacion"
             v={ai.classification || 'Sin clasificar'}
             score={ai.classificationConfidence}
           />
-          <AiRow k="Riesgo estimado" v={RISK_LABEL[ai.risk] || 'Baja'} />
+          {ai.detectedObjects?.length > 0 && (
+            <div className="p-3">
+              <span className="text-[10px] uppercase tracking-widest text-mute">
+                Objetos detectados
+              </span>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {ai.detectedObjects.map((obj) => (
+                  <span
+                    key={obj.label}
+                    className="inline-flex items-center gap-1 text-[10px] uppercase tracking-widest font-mono border-2 border-ink px-1.5 py-0.5"
+                  >
+                    {obj.label}
+                    <span className="text-mute">
+                      {Math.round(obj.confidence * 100)}%
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           {ai.tags?.length > 0 && (
             <div className="p-3">
               <span className="text-[10px] uppercase tracking-widest text-mute">
@@ -264,7 +400,7 @@ export default function AdminReview() {
         <div className="mt-6 border-2 border-ink">
           <div className="p-3 border-b-2 border-ink bg-paper-alt flex items-center justify-between">
             <span className="text-[11px] uppercase tracking-[0.16em] font-semibold">
-              Metadatos de imagen (EXIF)
+              Metadatos EXIF
             </span>
             {report.exif.valid ? (
               <span className="text-[10px] uppercase tracking-widest text-ok font-semibold inline-flex items-center gap-0.5">
@@ -362,6 +498,56 @@ export default function AdminReview() {
           <p className="mt-1.5 text-[13px] leading-relaxed">{report.reviewNote}</p>
         </div>
       )}
+
+      <div className="mt-6 border-2 border-ink">
+        <button
+          type="button"
+          onClick={() => setAuditOpen((v) => !v)}
+          className="w-full p-3 flex items-center justify-between hover:bg-paper-alt"
+        >
+          <span className="text-[11px] uppercase tracking-[0.16em] font-semibold">
+            Log de auditoria ({(report.auditLog || []).length})
+          </span>
+          <span className="font-mono text-[11px] text-mute">
+            {auditOpen ? '−' : '+'}
+          </span>
+        </button>
+        {auditOpen && (
+          <ol className="border-t-2 border-ink divide-y-2 divide-ink">
+            {(report.auditLog || []).map((entry, i) => (
+              <li key={i} className="p-3 flex gap-3">
+                <span className="font-mono text-[10px] text-mute uppercase tracking-widest shrink-0 w-16">
+                  {new Date(entry.at).toLocaleTimeString('es-MX', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] uppercase tracking-widest font-semibold border-2 border-ink px-1.5 py-0.5 bg-paper">
+                      {entry.by}
+                    </span>
+                    <span className="text-[11.5px] font-semibold">
+                      {AUDIT_LABEL[entry.event] || entry.event}
+                    </span>
+                  </div>
+                  {entry.detail && (
+                    <p className="mt-1 text-[12px] text-mute leading-snug">
+                      {entry.detail}
+                    </p>
+                  )}
+                </div>
+                <span className="font-mono text-[10px] text-mute uppercase tracking-widest shrink-0">
+                  {new Date(entry.at).toLocaleDateString('es-MX', {
+                    day: '2-digit',
+                    month: 'short',
+                  })}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
 
       {pending && !mode && (
         <div className="mt-8 space-y-3">
@@ -542,6 +728,29 @@ function AiRow({ k, v, mono, score, warn, trailing }) {
           Revisar manualmente
         </div>
       )}
+    </div>
+  )
+}
+
+function AuthFlag({ ok, label, extra }) {
+  return (
+    <div
+      className={
+        'border-2 p-2 flex items-start gap-1.5 ' +
+        (ok ? 'border-ink bg-paper' : 'border-danger bg-danger/10')
+      }
+    >
+      <span className={'w-3 h-3 mt-0.5 ' + (ok ? 'text-ok' : 'text-danger')}>
+        {ok ? <IconCheck /> : <IconAlert />}
+      </span>
+      <div className="flex-1 min-w-0">
+        <p className="text-[11px] leading-tight">{label}</p>
+        {extra && !ok && (
+          <p className="text-[10px] text-danger mt-0.5 font-mono uppercase tracking-widest">
+            {extra}
+          </p>
+        )}
+      </div>
     </div>
   )
 }

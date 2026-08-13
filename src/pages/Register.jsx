@@ -7,6 +7,7 @@ import { ESTADOS_MX, LADAS } from '../lib/estados.js'
 export default function Register() {
   const { register } = useAuth()
   const navigate = useNavigate()
+  const [anonymous, setAnonymous] = useState(false)
   const [form, setForm] = useState({
     name: '',
     curp: '',
@@ -28,23 +29,26 @@ export default function Register() {
 
   const submit = (e) => {
     e.preventDefault()
-    if (!form.name.trim()) return setError('Ingresa tu nombre.')
     if (!form.email.includes('@')) return setError('Correo invalido.')
-    if (form.phone.replace(/\D/g, '').length < 10)
-      return setError('El telefono debe tener 10 digitos.')
     if (form.password.length < 6)
       return setError('La contrasena debe tener minimo 6 caracteres.')
     if (form.password !== form.passwordConfirm)
       return setError('Las contrasenas no coinciden.')
+    if (!anonymous) {
+      if (!form.name.trim()) return setError('Ingresa tu nombre.')
+      if (form.phone.replace(/\D/g, '').length < 10)
+        return setError('El telefono debe tener 10 digitos.')
+    }
     if (!acceptedTerms || !acceptedPrivacy)
       return setError('Acepta terminos y aviso de privacidad.')
 
     register({
+      anonymous,
       name: form.name,
       email: form.email,
-      phone: `${form.lada} ${form.phone}`,
-      state: form.state,
-      curp: form.curp,
+      phone: anonymous ? null : `${form.lada} ${form.phone}`,
+      state: anonymous ? null : form.state,
+      curp: anonymous ? null : form.curp,
     })
     navigate('/inicio', { replace: true })
   }
@@ -59,15 +63,45 @@ export default function Register() {
         Tus datos se usan para validar reportes y notificarte del seguimiento.
       </p>
 
-      <form onSubmit={submit} className="mt-7 space-y-5">
-        <TextField
-          label="Nombre completo"
-          name="name"
-          autoComplete="name"
-          placeholder="Nombre y apellidos"
-          value={form.name}
-          onChange={set('name')}
-        />
+      <div className="mt-6 border-2 border-ink">
+        <button
+          type="button"
+          onClick={() => setAnonymous((a) => !a)}
+          className={
+            'w-full flex items-center gap-3 p-3 text-left transition-none ' +
+            (anonymous ? 'bg-signal' : 'bg-paper hover:bg-paper-alt')
+          }
+        >
+          <span
+            className={
+              'w-5 h-5 border-2 border-ink shrink-0 grid place-items-center ' +
+              (anonymous ? 'bg-ink text-paper' : 'bg-paper')
+            }
+          >
+            {anonymous ? '×' : ''}
+          </span>
+          <div className="flex-1">
+            <p className="text-[13px] font-semibold uppercase tracking-widest">
+              Registro anonimo
+            </p>
+            <p className="text-[11px] text-mute mt-0.5">
+              Solo correo. No compartes nombre ni telefono.
+            </p>
+          </div>
+        </button>
+      </div>
+
+      <form onSubmit={submit} className="mt-6 space-y-5">
+        {!anonymous && (
+          <TextField
+            label="Nombre completo"
+            name="name"
+            autoComplete="name"
+            placeholder="Nombre y apellidos"
+            value={form.name}
+            onChange={set('name')}
+          />
+        )}
 
         <TextField
           label="Correo electronico"
@@ -77,58 +111,63 @@ export default function Register() {
           placeholder="tu@correo.com"
           value={form.email}
           onChange={set('email')}
+          hint={anonymous ? 'Solo se usa para notificarte' : undefined}
         />
 
-        <div>
-          <Label>Telefono movil</Label>
-          <div className="mt-1.5 grid grid-cols-[2fr_5fr] gap-2">
-            <select
-              value={form.lada}
-              onChange={set('lada')}
-              className="h-12 border-2 border-ink bg-paper px-2 text-[14px] focus:outline-none focus:bg-white appearance-none"
-            >
-              {LADAS.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.code}
-                </option>
-              ))}
-            </select>
-            <input
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              placeholder="10 digitos"
-              value={form.phone}
-              onChange={set('phone')}
-              className="h-12 border-2 border-ink bg-paper px-3.5 text-[15px] focus:outline-none focus:bg-white font-mono tracking-wider"
+        {!anonymous && (
+          <>
+            <div>
+              <Label>Telefono movil</Label>
+              <div className="mt-1.5 grid grid-cols-[2fr_5fr] gap-2">
+                <select
+                  value={form.lada}
+                  onChange={set('lada')}
+                  className="h-12 border-2 border-ink bg-paper px-2 text-[14px] focus:outline-none focus:bg-white appearance-none"
+                >
+                  {LADAS.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.code}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  name="phone"
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="10 digitos"
+                  value={form.phone}
+                  onChange={set('phone')}
+                  className="h-12 border-2 border-ink bg-paper px-3.5 text-[15px] focus:outline-none focus:bg-white font-mono tracking-wider"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label>Estado de residencia</Label>
+              <select
+                value={form.state}
+                onChange={set('state')}
+                className="mt-1.5 w-full h-12 border-2 border-ink bg-paper px-3 text-[15px] focus:outline-none focus:bg-white appearance-none"
+              >
+                {ESTADOS_MX.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <TextField
+              label="CURP (opcional)"
+              name="curp"
+              mono
+              placeholder="XXXX000000XXXXXX00"
+              value={form.curp}
+              onChange={set('curp')}
+              hint="Se solicitara si el reporte procede a sancion"
             />
-          </div>
-        </div>
-
-        <div>
-          <Label>Estado de residencia</Label>
-          <select
-            value={form.state}
-            onChange={set('state')}
-            className="mt-1.5 w-full h-12 border-2 border-ink bg-paper px-3 text-[15px] focus:outline-none focus:bg-white appearance-none"
-          >
-            {ESTADOS_MX.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <TextField
-          label="CURP (opcional)"
-          name="curp"
-          mono
-          placeholder="XXXX000000XXXXXX00"
-          value={form.curp}
-          onChange={set('curp')}
-          hint="Se solicitara si el reporte procede a sancion"
-        />
+          </>
+        )}
 
         <TextField
           label="Contrasena"
@@ -175,7 +214,7 @@ export default function Register() {
         </div>
 
         <Button type="submit" variant="signal" size="lg" className="w-full">
-          Crear cuenta
+          {anonymous ? 'Crear cuenta anonima' : 'Crear cuenta'}
           <span aria-hidden>→</span>
         </Button>
       </form>

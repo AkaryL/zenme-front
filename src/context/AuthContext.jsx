@@ -30,7 +30,15 @@ export function AuthProvider({ children }) {
           name || derived.charAt(0).toUpperCase() + derived.slice(1)
         setUser({ email, name: displayName, role: 'citizen' })
       },
-      register: (data) => setUser({ email: data.email, name: data.name, role: 'citizen' }),
+      register: (data) =>
+        setUser({
+          email: data.email,
+          name: data.anonymous ? 'Ciudadano anonimo' : data.name,
+          role: 'citizen',
+          anonymous: !!data.anonymous,
+          phone: data.phone || null,
+          state: data.state || null,
+        }),
       signInAsAdmin: () =>
         setUser({ email: 'revisor@zenme.mx', name: 'Revisor demo', role: 'admin' }),
       signOut: () => setUser(null),

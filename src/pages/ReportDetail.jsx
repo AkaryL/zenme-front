@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { StatusPill, Button, Label, AsciiRule } from '../components/ui.jsx'
+import { StatusPill, Button, Label, AsciiRule, PriorityPill } from '../components/ui.jsx'
 import { useReports } from '../context/ReportsContext.jsx'
 import { IconMapPin, IconCamera, IconAlert } from '../components/Icons.jsx'
 import { ESTADOS_MX } from '../lib/estados.js'
@@ -64,7 +64,10 @@ export default function ReportDetail() {
     <div className="px-5 pt-2 pb-8">
       <div className="flex items-center justify-between">
         <Label>Expediente</Label>
-        <StatusPill status={report.status} />
+        <div className="flex items-center gap-2">
+          <PriorityPill priority={report.prioridad || 'media'} />
+          <StatusPill status={report.status} />
+        </div>
       </div>
       <p className="mt-2 font-mono text-[18px] font-semibold tracking-wider">{report.id}</p>
       <h1 className="mt-3 text-[22px] font-bold uppercase tracking-tight leading-tight">
@@ -116,19 +119,22 @@ export default function ReportDetail() {
       </div>
 
       <div className="mt-6 border-2 border-ink divide-y-2 divide-ink">
-        <Field k="Placa" v={`${report.plate} · ${stateLabel}`} mono />
-        <Field
-          k="Vehiculo"
-          v={
-            [
-              cap(report.vehicle?.type || ''),
-              report.vehicle?.color,
-              report.vehicle?.brand,
-            ]
-              .filter(Boolean)
-              .join(' · ') || '-'
-          }
-        />
+        {report.plate && <Field k="Placa" v={`${report.plate} · ${stateLabel}`} mono />}
+        {report.vehicle && (
+          <Field
+            k="Vehiculo"
+            v={
+              [
+                cap(report.vehicle?.type || ''),
+                report.vehicle?.color,
+                report.vehicle?.brand,
+              ]
+                .filter(Boolean)
+                .join(' · ') || '-'
+            }
+          />
+        )}
+        <Field k="Categoria" v={report.categoria === 'civica' ? 'Civica' : 'Transito'} />
         {occurredDate && (
           <Field
             k="Fecha del hecho"

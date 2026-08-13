@@ -98,6 +98,34 @@ export function StatusPill({ status, className = '' }) {
   )
 }
 
+const priorityMap = {
+  critica: { label: 'Critica',  cls: 'bg-danger text-paper border-danger',    dot: 'bg-danger' },
+  alta:    { label: 'Alta',     cls: 'bg-[#F59E42] text-ink border-ink',      dot: 'bg-[#F59E42]' },
+  media:   { label: 'Media',    cls: 'bg-[#F5C518] text-ink border-ink',      dot: 'bg-[#F5C518]' },
+  baja:    { label: 'Baja',     cls: 'bg-ok text-paper border-ok',            dot: 'bg-ok' },
+}
+
+export function PriorityPill({ priority, className = '' }) {
+  const p = priorityMap[priority] || priorityMap.media
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] font-semibold border-2 ${p.cls} ${className}`}
+    >
+      <span className={`w-2 h-2 rounded-full ring-1 ring-ink/60 ${p.dot}`} />
+      {p.label}
+    </span>
+  )
+}
+
+export function PriorityDot({ priority, className = '' }) {
+  const p = priorityMap[priority] || priorityMap.media
+  return (
+    <span
+      className={`inline-block w-2.5 h-2.5 rounded-full ring-1 ring-ink/60 ${p.dot} ${className}`}
+    />
+  )
+}
+
 export function SectionTitle({ children, action, className = '' }) {
   return (
     <div className={'flex items-end justify-between ' + className}>
