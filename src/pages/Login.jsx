@@ -26,7 +26,7 @@ export default function Login() {
   }
 
   const useDemo = () => {
-    setEmail('demo@zenme.mx')
+    setEmail('javier@zenme.mx')
     setPassword('demo1234')
     setError('')
   }

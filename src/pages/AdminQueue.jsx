@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Label, AsciiRule } from '../components/ui.jsx'
+import { Label, AsciiRule, StatusPill } from '../components/ui.jsx'
 import { useReports } from '../context/ReportsContext.jsx'
-import { IconMapPin, IconChevronRight, IconSparkle } from '../components/Icons.jsx'
+import { IconMapPin, IconChevronRight, IconSparkle, IconAlert } from '../components/Icons.jsx'
 
 const RISK = { alta: 'Alta', media: 'Media', baja: 'Baja' }
 
@@ -12,13 +12,27 @@ const SORTS = [
   { key: 'riesgo', label: 'Riesgo' },
 ]
 
+const FILTERS = [
+  { key: 'todos', label: 'Todos' },
+  { key: 'revision', label: 'Revision' },
+  { key: 'info_requerida', label: 'Info requerida' },
+]
+
 export default function AdminQueue() {
   const { reports } = useReports()
   const [sort, setSort] = useState('nuevos')
+  const [filter, setFilter] = useState('todos')
 
-  const pending = useMemo(() => reports.filter((r) => r.status === 'revision'), [reports])
+  const pool = useMemo(
+    () => reports.filter((r) => r.status === 'revision' || r.status === 'info_requerida'),
+    [reports],
+  )
+  const filtered = useMemo(
+    () => (filter === 'todos' ? pool : pool.filter((r) => r.status === filter)),
+    [pool, filter],
+  )
   const sorted = useMemo(() => {
-    const arr = [...pending]
+    const arr = [...filtered]
     if (sort === 'nuevos') arr.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     if (sort === 'antiguos') arr.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
     if (sort === 'riesgo') {
@@ -26,10 +40,11 @@ export default function AdminQueue() {
       arr.sort((a, b) => (w[b.aiAnalysis?.risk] || 0) - (w[a.aiAnalysis?.risk] || 0))
     }
     return arr
-  }, [pending, sort])
+  }, [filtered, sort])
 
+  const enRev = reports.filter((r) => r.status === 'revision').length
+  const enInfo = reports.filter((r) => r.status === 'info_requerida').length
   const validados = reports.filter((r) => r.status === 'validado').length
-  const rechazados = reports.filter((r) => r.status === 'rechazado').length
 
   return (
     <div className="px-5 pt-4 pb-6">
@@ -39,12 +54,30 @@ export default function AdminQueue() {
       </h1>
 
       <div className="mt-6 border-2 border-ink divide-x-2 divide-ink grid grid-cols-3">
-        <Metric value={pending.length} label="Pendientes" highlight />
+        <Metric value={enRev} label="Revision" highlight />
+        <Metric value={enInfo} label="Info req" />
         <Metric value={validados} label="Validados" />
-        <Metric value={rechazados} label="Rechazados" />
       </div>
 
-      <div className="mt-5 flex items-center justify-between">
+      <div className="mt-5 -mx-5 px-5 overflow-x-auto no-scrollbar">
+        <div className="flex min-w-max border-2 border-ink">
+          {FILTERS.map((f, i) => (
+            <button
+              key={f.key}
+              onClick={() => setFilter(f.key)}
+              className={
+                'h-9 px-3 text-[10px] uppercase tracking-widest font-semibold ' +
+                (i > 0 ? 'border-l-2 border-ink ' : '') +
+                (filter === f.key ? 'bg-ink text-paper' : 'bg-paper hover:bg-paper-alt')
+              }
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between">
         <Label>Ordenar</Label>
         <div className="flex border-2 border-ink">
           {SORTS.map((s, i) => (
@@ -68,9 +101,7 @@ export default function AdminQueue() {
           <QueueItem key={r.id} report={r} />
         ))}
         {sorted.length === 0 && (
-          <div className="p-8 text-center text-[13px] text-mute">
-            Sin reportes en cola.
-          </div>
+          <div className="p-8 text-center text-[13px] text-mute">Sin reportes en cola.</div>
         )}
       </div>
 
@@ -102,6 +133,9 @@ function QueueItem({ report }) {
         ? 'bg-signal text-ink border-ink'
         : 'bg-paper text-ink border-ink'
   const flagMismatch = ai.matchesUserPlate === false
+  const waitingHours = Math.round(
+    (Date.now() - new Date(report.createdAt).getTime()) / 36e5,
+  )
 
   return (
     <Link
@@ -121,23 +155,33 @@ function QueueItem({ report }) {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[12px] font-semibold tracking-wider">{report.id}</span>
-            <span className={`text-[10px] uppercase tracking-[0.14em] font-semibold border-2 px-1.5 py-0.5 ${riskCls}`}>
-              Riesgo {risk}
+            <span className="font-mono text-[12px] font-semibold tracking-wider">
+              {report.id}
             </span>
+            <StatusPill status={report.status} />
           </div>
-          <p className="mt-1 text-[13px] font-semibold leading-tight truncate">{report.type}</p>
+          <p className="mt-1 text-[13px] font-semibold leading-tight truncate">
+            {report.type}
+          </p>
           <div className="mt-1 flex items-center gap-1 text-[11px] text-mute min-w-0">
             <span className="w-3 h-3 shrink-0"><IconMapPin /></span>
-            <span className="truncate">{report.location}</span>
+            <span className="truncate">
+              {report.location?.text || 'Sin ubicacion'}
+            </span>
           </div>
-          <div className="mt-1.5 flex items-center gap-2 text-[10px] uppercase tracking-widest text-mute">
+          <div className="mt-1.5 flex items-center gap-2 text-[10px] uppercase tracking-widest text-mute flex-wrap">
+            <span className={`border-2 px-1.5 py-0.5 font-semibold ${riskCls}`}>
+              Riesgo {risk}
+            </span>
             <span className="inline-flex items-center gap-1">
               <span className="w-3 h-3"><IconSparkle /></span>
               IA {Math.round((ai.plateConfidence || 0) * 100)}%
             </span>
+            <span className="font-mono">{waitingHours}h en cola</span>
             {flagMismatch && (
-              <span className="text-danger font-semibold">Placa no coincide</span>
+              <span className="text-danger font-semibold inline-flex items-center gap-0.5">
+                <span className="w-3 h-3"><IconAlert /></span> Placa no coincide
+              </span>
             )}
           </div>
         </div>

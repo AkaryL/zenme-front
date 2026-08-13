@@ -2,12 +2,23 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, TextField, Label } from '../components/ui.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import { ESTADOS_MX, LADAS } from '../lib/estados.js'
 
 export default function Register() {
   const { register } = useAuth()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ name: '', curp: '', email: '', password: '' })
-  const [accepted, setAccepted] = useState(false)
+  const [form, setForm] = useState({
+    name: '',
+    curp: '',
+    email: '',
+    lada: '+52',
+    phone: '',
+    state: 'JAL',
+    password: '',
+    passwordConfirm: '',
+  })
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false)
   const [error, setError] = useState('')
 
   const set = (k) => (e) => {
@@ -17,15 +28,24 @@ export default function Register() {
 
   const submit = (e) => {
     e.preventDefault()
-    if (!form.name || !form.email.includes('@') || form.password.length < 6) {
-      setError('Completa los campos requeridos.')
-      return
-    }
-    if (!accepted) {
-      setError('Debes aceptar los terminos.')
-      return
-    }
-    register(form)
+    if (!form.name.trim()) return setError('Ingresa tu nombre.')
+    if (!form.email.includes('@')) return setError('Correo invalido.')
+    if (form.phone.replace(/\D/g, '').length < 10)
+      return setError('El telefono debe tener 10 digitos.')
+    if (form.password.length < 6)
+      return setError('La contrasena debe tener minimo 6 caracteres.')
+    if (form.password !== form.passwordConfirm)
+      return setError('Las contrasenas no coinciden.')
+    if (!acceptedTerms || !acceptedPrivacy)
+      return setError('Acepta terminos y aviso de privacidad.')
+
+    register({
+      name: form.name,
+      email: form.email,
+      phone: `${form.lada} ${form.phone}`,
+      state: form.state,
+      curp: form.curp,
+    })
     navigate('/inicio', { replace: true })
   }
 
@@ -36,7 +56,7 @@ export default function Register() {
         Crear cuenta
       </h1>
       <p className="mt-3 text-[13px] text-mute leading-relaxed">
-        Tus datos se usan unicamente para validar los reportes.
+        Tus datos se usan para validar reportes y notificarte del seguimiento.
       </p>
 
       <form onSubmit={submit} className="mt-7 space-y-5">
@@ -48,17 +68,9 @@ export default function Register() {
           value={form.name}
           onChange={set('name')}
         />
+
         <TextField
-          label="CURP"
-          name="curp"
-          mono
-          placeholder="XXXX000000XXXXXX00"
-          value={form.curp}
-          onChange={set('curp')}
-          hint="Opcional en esta etapa"
-        />
-        <TextField
-          label="Correo"
+          label="Correo electronico"
           name="email"
           type="email"
           autoComplete="email"
@@ -66,6 +78,58 @@ export default function Register() {
           value={form.email}
           onChange={set('email')}
         />
+
+        <div>
+          <Label>Telefono movil</Label>
+          <div className="mt-1.5 grid grid-cols-[2fr_5fr] gap-2">
+            <select
+              value={form.lada}
+              onChange={set('lada')}
+              className="h-12 border-2 border-ink bg-paper px-2 text-[14px] focus:outline-none focus:bg-white appearance-none"
+            >
+              {LADAS.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.code}
+                </option>
+              ))}
+            </select>
+            <input
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              placeholder="10 digitos"
+              value={form.phone}
+              onChange={set('phone')}
+              className="h-12 border-2 border-ink bg-paper px-3.5 text-[15px] focus:outline-none focus:bg-white font-mono tracking-wider"
+            />
+          </div>
+        </div>
+
+        <div>
+          <Label>Estado de residencia</Label>
+          <select
+            value={form.state}
+            onChange={set('state')}
+            className="mt-1.5 w-full h-12 border-2 border-ink bg-paper px-3 text-[15px] focus:outline-none focus:bg-white appearance-none"
+          >
+            {ESTADOS_MX.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <TextField
+          label="CURP (opcional)"
+          name="curp"
+          mono
+          placeholder="XXXX000000XXXXXX00"
+          value={form.curp}
+          onChange={set('curp')}
+          hint="Se solicitara si el reporte procede a sancion"
+        />
+
         <TextField
           label="Contrasena"
           name="password"
@@ -74,23 +138,41 @@ export default function Register() {
           placeholder="Minimo 6 caracteres"
           value={form.password}
           onChange={set('password')}
+        />
+
+        <TextField
+          label="Confirmar contrasena"
+          name="passwordConfirm"
+          type="password"
+          autoComplete="new-password"
+          placeholder="Repite la contrasena"
+          value={form.passwordConfirm}
+          onChange={set('passwordConfirm')}
           error={error || undefined}
         />
 
-        <label className="flex items-start gap-3 pt-1">
-          <input
-            type="checkbox"
-            checked={accepted}
-            onChange={(e) => {
+        <div className="space-y-2.5 pt-1">
+          <Checkbox
+            checked={acceptedTerms}
+            onChange={(v) => {
               if (error) setError('')
-              setAccepted(e.target.checked)
+              setAcceptedTerms(v)
             }}
-            className="mt-0.5 w-5 h-5 accent-ink border-2 border-ink"
-          />
-          <span className="text-[12px] text-mute leading-relaxed">
-            Acepto los terminos de uso y confirmo que la informacion sera veridica.
-          </span>
-        </label>
+          >
+            Acepto los <a className="underline">terminos de uso</a> y confirmo que
+            la informacion sera veridica.
+          </Checkbox>
+          <Checkbox
+            checked={acceptedPrivacy}
+            onChange={(v) => {
+              if (error) setError('')
+              setAcceptedPrivacy(v)
+            }}
+          >
+            He leido el <a className="underline">aviso de privacidad</a> sobre el
+            tratamiento de mis datos personales.
+          </Checkbox>
+        </div>
 
         <Button type="submit" variant="signal" size="lg" className="w-full">
           Crear cuenta
@@ -105,5 +187,19 @@ export default function Register() {
         </Link>
       </p>
     </div>
+  )
+}
+
+function Checkbox({ checked, onChange, children }) {
+  return (
+    <label className="flex items-start gap-3">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 w-5 h-5 accent-ink border-2 border-ink shrink-0"
+      />
+      <span className="text-[12px] text-mute leading-relaxed">{children}</span>
+    </label>
   )
 }

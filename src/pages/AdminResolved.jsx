@@ -66,7 +66,7 @@ export default function AdminResolved() {
             <div className="mt-2 flex items-center justify-between">
               <div className="flex items-center gap-1 text-[12px] text-mute min-w-0">
                 <span className="w-3.5 h-3.5 shrink-0"><IconMapPin /></span>
-                <span className="truncate">{r.location}</span>
+                <span className="truncate">{r.location?.text || 'Sin ubicacion'}</span>
               </div>
               <span className="text-[11px] font-mono text-mute shrink-0 ml-3">
                 {formatDate(r.resolvedAt || r.createdAt)}

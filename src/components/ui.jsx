@@ -81,9 +81,10 @@ export function Card({ className = '', children, ...props }) {
 }
 
 const statusMap = {
-  revision:  { label: 'En revision', cls: 'bg-signal text-ink border-ink' },
-  validado:  { label: 'Validado',    cls: 'bg-ink text-paper border-ink' },
-  rechazado: { label: 'Rechazado',   cls: 'bg-danger text-paper border-danger' },
+  revision:       { label: 'En revision',   cls: 'bg-signal text-ink border-ink' },
+  info_requerida: { label: 'Info requerida', cls: 'bg-paper text-ink border-ink' },
+  validado:       { label: 'Validado',      cls: 'bg-ink text-paper border-ink' },
+  rechazado:      { label: 'Rechazado',     cls: 'bg-danger text-paper border-danger' },
 }
 
 export function StatusPill({ status, className = '' }) {

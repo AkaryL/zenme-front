@@ -58,9 +58,11 @@ function TopBar({ isRoot, isAdmin, onBack }) {
 }
 
 function CitizenTabBar() {
+  const { reports } = useReports()
+  const needsResponse = reports.filter((r) => r.status === 'info_requerida').length
   const tabs = [
     { to: '/inicio', label: 'Inicio', icon: IconHome },
-    { to: '/historial', label: 'Historial', icon: IconList },
+    { to: '/historial', label: 'Historial', icon: IconList, badge: needsResponse },
     { to: '/perfil', label: 'Perfil', icon: IconUser },
   ]
   return <BottomBar tabs={tabs} />
@@ -68,7 +70,9 @@ function CitizenTabBar() {
 
 function AdminTabBar() {
   const { reports } = useReports()
-  const pending = reports.filter((r) => r.status === 'revision').length
+  const pending = reports.filter(
+    (r) => r.status === 'revision' || r.status === 'info_requerida',
+  ).length
   const tabs = [
     { to: '/admin', label: 'Cola', icon: IconHome, badge: pending },
     { to: '/admin/resueltos', label: 'Resueltos', icon: IconCheck },

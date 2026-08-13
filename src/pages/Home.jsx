@@ -99,7 +99,7 @@ function RecentItem({ report }) {
       <p className="mt-2 text-[14px] font-semibold leading-tight">{report.type}</p>
       <div className="mt-1.5 flex items-center gap-1 text-[12px] text-mute">
         <span className="w-3.5 h-3.5"><IconMapPin /></span>
-        <span className="truncate">{report.location}</span>
+        <span className="truncate">{report.location?.text || 'Sin ubicacion'}</span>
       </div>
     </Link>
   )

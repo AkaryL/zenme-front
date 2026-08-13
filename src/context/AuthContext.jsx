@@ -24,8 +24,12 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(user),
       role: user?.role || null,
       isAdmin: user?.role === 'admin',
-      signIn: ({ email, name }) =>
-        setUser({ email, name: name || email.split('@')[0], role: 'citizen' }),
+      signIn: ({ email, name }) => {
+        const derived = email.split('@')[0]
+        const displayName =
+          name || derived.charAt(0).toUpperCase() + derived.slice(1)
+        setUser({ email, name: displayName, role: 'citizen' })
+      },
       register: (data) => setUser({ email: data.email, name: data.name, role: 'citizen' }),
       signInAsAdmin: () =>
         setUser({ email: 'revisor@zenme.mx', name: 'Revisor demo', role: 'admin' }),

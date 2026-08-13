@@ -1,12 +1,17 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { StatusPill, Button, Label, AsciiRule } from '../components/ui.jsx'
 import { useReports } from '../context/ReportsContext.jsx'
-import { IconMapPin } from '../components/Icons.jsx'
+import { IconMapPin, IconCamera, IconAlert } from '../components/Icons.jsx'
+import { ESTADOS_MX } from '../lib/estados.js'
 
 export default function ReportDetail() {
   const { id } = useParams()
-  const { getReport } = useReports()
+  const { getReport, addResponse } = useReports()
   const report = getReport(id)
+
+  const [responseText, setResponseText] = useState('')
+  const [responseImage, setResponseImage] = useState(null)
 
   if (!report) {
     return (
@@ -22,11 +27,38 @@ export default function ReportDetail() {
     )
   }
 
+  const stateLabel =
+    ESTADOS_MX.find((e) => e.id === report.plateState)?.label || report.plateState
+  const occurredDate = report.occurredAt ? new Date(report.occurredAt) : null
+  const canRespond = report.status === 'info_requerida'
+
   const timeline = [
     { label: 'Recibido', done: true, date: report.createdAt },
-    { label: 'En revision', done: report.status !== 'rechazado', date: null },
-    { label: 'Resolucion', done: report.status !== 'revision', date: null },
+    {
+      label: 'En revision',
+      done: report.status !== 'rechazado' || report.status === 'validado',
+      date: null,
+    },
+    {
+      label:
+        report.status === 'validado'
+          ? 'Validado'
+          : report.status === 'rechazado'
+            ? 'Rechazado'
+            : report.status === 'info_requerida'
+              ? 'Esperando tu respuesta'
+              : 'Resolucion',
+      done: report.status === 'validado' || report.status === 'rechazado',
+      date: report.resolvedAt || null,
+    },
   ]
+
+  const submitResponse = () => {
+    if (responseText.trim().length < 3) return
+    addResponse(report.id, { text: responseText.trim(), image: responseImage })
+    setResponseText('')
+    setResponseImage(null)
+  }
 
   return (
     <div className="px-5 pt-2 pb-8">
@@ -40,8 +72,22 @@ export default function ReportDetail() {
       </h1>
       <div className="mt-2 flex items-center gap-1 text-[12px] text-mute">
         <span className="w-3.5 h-3.5"><IconMapPin /></span>
-        <span>{report.location}</span>
+        <span>{report.location?.text || 'Sin ubicacion'}</span>
       </div>
+
+      {canRespond && (
+        <div className="mt-4 border-2 border-signal bg-signal p-3 flex items-start gap-2">
+          <span className="w-4 h-4 mt-0.5"><IconAlert /></span>
+          <div>
+            <p className="text-[12px] font-semibold uppercase tracking-widest">
+              Necesitamos mas informacion
+            </p>
+            {report.reviewNote && (
+              <p className="text-[12.5px] mt-1 leading-relaxed">{report.reviewNote}</p>
+            )}
+          </div>
+        </div>
+      )}
 
       <AsciiRule className="mt-6" />
 
@@ -49,14 +95,55 @@ export default function ReportDetail() {
         <Label>Evidencias</Label>
         <div className="mt-2 grid grid-cols-2 gap-3">
           <Evidence src={report.plateImage} caption="Placas" simulated={report.simulated} />
-          <Evidence src={report.evidenceImage} caption="Contexto" simulated={report.simulated} />
+          <Evidence
+            src={report.evidenceImage}
+            caption="Contexto"
+            simulated={report.simulated}
+          />
         </div>
+        {(report.extraImages || []).length > 0 && (
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {report.extraImages.map((src, i) => (
+              <Evidence
+                key={i}
+                src={src}
+                caption={`Adicional ${i + 1}`}
+                simulated={false}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="mt-6 border-2 border-ink divide-y-2 divide-ink">
-        <Field k="Placa" v={report.plate} mono />
+        <Field k="Placa" v={`${report.plate} · ${stateLabel}`} mono />
         <Field
-          k="Fecha"
+          k="Vehiculo"
+          v={
+            [
+              cap(report.vehicle?.type || ''),
+              report.vehicle?.color,
+              report.vehicle?.brand,
+            ]
+              .filter(Boolean)
+              .join(' · ') || '-'
+          }
+        />
+        {occurredDate && (
+          <Field
+            k="Fecha del hecho"
+            v={occurredDate.toLocaleString('es-MX', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+            mono
+          />
+        )}
+        <Field
+          k="Reportado"
           v={new Date(report.createdAt).toLocaleString('es-MX', {
             day: '2-digit',
             month: 'short',
@@ -64,9 +151,121 @@ export default function ReportDetail() {
             hour: '2-digit',
             minute: '2-digit',
           })}
+          mono
         />
+        {report.location?.lat && (
+          <Field
+            k="GPS"
+            v={`${report.location.lat}, ${report.location.lng} ±${report.location.accuracy}m`}
+            mono
+          />
+        )}
         {report.notes && <Field k="Notas" v={report.notes} />}
       </div>
+
+      {report.status === 'validado' && report.sancion && (
+        <div className="mt-6 border-2 border-ink">
+          <div className="p-3 border-b-2 border-ink bg-ink text-paper flex items-center justify-between">
+            <span className="text-[11px] uppercase tracking-[0.16em] font-semibold">
+              Sancion aplicada
+            </span>
+            <span className="font-mono text-[10px] uppercase tracking-widest">
+              {report.sancion.articulo}
+            </span>
+          </div>
+          <div className="p-4 flex items-baseline justify-between">
+            <span className="text-[11px] uppercase tracking-widest text-mute">Multa</span>
+            <span className="font-mono text-[22px] font-bold">
+              ${report.sancion.mxn?.toLocaleString('es-MX')}
+              <span className="text-[11px] text-mute ml-1">MXN</span>
+            </span>
+          </div>
+        </div>
+      )}
+
+      {report.reviewNote && report.status !== 'info_requerida' && (
+        <div className="mt-6 border-2 border-ink p-3 bg-paper-alt">
+          <Label>Nota del revisor</Label>
+          <p className="mt-1.5 text-[13px] leading-relaxed">{report.reviewNote}</p>
+        </div>
+      )}
+
+      {(report.responses || []).length > 0 && (
+        <div className="mt-6">
+          <Label>Tus respuestas</Label>
+          <div className="mt-2 space-y-2">
+            {report.responses.map((r, i) => (
+              <div key={i} className="border-2 border-ink p-3">
+                <p className="text-[11px] font-mono text-mute uppercase tracking-widest">
+                  {new Date(r.at).toLocaleString('es-MX', {
+                    day: '2-digit',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </p>
+                <p className="mt-1 text-[13px]">{r.text}</p>
+                {r.image && (
+                  <div className="mt-2 aspect-[4/3] border-2 border-ink overflow-hidden">
+                    <img src={r.image} alt="" className="w-full h-full object-cover" />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {canRespond && (
+        <div className="mt-6 border-2 border-ink p-4">
+          <Label>Enviar aclaracion</Label>
+          <textarea
+            rows={3}
+            value={responseText}
+            onChange={(e) => setResponseText(e.target.value)}
+            placeholder="Describe o aclara lo solicitado"
+            className="mt-2 w-full border-2 border-ink bg-paper p-3 text-[13.5px] focus:outline-none focus:bg-white resize-none"
+          />
+          <label
+            htmlFor="resp-img"
+            className={
+              'mt-3 relative block aspect-[4/1] border-2 border-dashed border-ink cursor-pointer overflow-hidden ' +
+              (responseImage ? 'bg-ink' : 'bg-paper-alt')
+            }
+          >
+            {responseImage ? (
+              <img src={responseImage} alt="" className="w-full h-full object-cover" />
+            ) : (
+              <div className="absolute inset-0 grid place-items-center text-[11px] uppercase tracking-widest text-mute gap-1 flex">
+                <span className="w-4 h-4"><IconCamera /></span>
+                Foto adicional (opcional)
+              </div>
+            )}
+            <input
+              id="resp-img"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (!file) return
+                setResponseImage(URL.createObjectURL(file))
+              }}
+              className="absolute inset-0 opacity-0 cursor-pointer"
+            />
+          </label>
+          <Button
+            size="lg"
+            variant="signal"
+            className="mt-4 w-full"
+            disabled={responseText.trim().length < 3}
+            onClick={submitResponse}
+          >
+            Enviar
+            <span aria-hidden>→</span>
+          </Button>
+        </div>
+      )}
 
       <div className="mt-8">
         <Label>Seguimiento</Label>
@@ -124,9 +323,6 @@ function Evidence({ src, caption, simulated }) {
             alt={caption}
             className="w-full h-full object-cover"
             loading="lazy"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none'
-            }}
           />
         ) : (
           <div className="absolute inset-0 grid place-items-center text-[10px] uppercase tracking-widest text-mute">
@@ -149,7 +345,7 @@ function Evidence({ src, caption, simulated }) {
 function Field({ k, v, mono }) {
   return (
     <div className="p-3 flex items-start gap-3">
-      <span className="text-[10px] uppercase tracking-widest text-mute w-20 shrink-0 pt-0.5">
+      <span className="text-[10px] uppercase tracking-widest text-mute w-24 shrink-0 pt-0.5">
         {k}
       </span>
       <span className={'text-[13.5px] flex-1 ' + (mono ? 'font-mono tracking-wider' : '')}>
@@ -157,4 +353,9 @@ function Field({ k, v, mono }) {
       </span>
     </div>
   )
+}
+
+function cap(s) {
+  if (!s) return ''
+  return s.charAt(0).toUpperCase() + s.slice(1)
 }
